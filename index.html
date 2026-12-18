@@ -17,6 +17,7 @@ h1,h2,.t{font-family:"Bricolage Grotesque","Instrument Sans",system-ui,sans-seri
 .wrap{max-width:1040px;margin:0 auto;padding:0 16px}
 header{padding:28px 0 8px}
 h1{font-weight:800;font-size:clamp(2rem,8vw,3.4rem);line-height:1;margin:0 0 8px;letter-spacing:-.02em}
+header p a{color:var(--accent)}
 header p{margin:0;color:var(--mute);max-width:52ch}
 .tools{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);padding:12px 0;z-index:5}
 .tools::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
@@ -87,7 +88,7 @@ footer{padding:0 0 40px;color:var(--mute);font-size:13px}
 <div class="wrap">
 <header>
 <h1>Clásicos en CD</h1>
-<p>Discos y películas en físico, con ediciones japonesas, vinilos y VHS. Lo que ves acá es lo que hay en stock. Seguinos en Instagram @Clasicos_en_cd para enterarte de las novedades.</p>
+<p>Discos y películas en físico, con ediciones japonesas, vinilos y VHS. Lo que ves acá es lo que hay en stock. Seguinos en Instagram <a href="https://www.instagram.com/clasicos_en_cd/" target="_blank" rel="noopener">@clasicos_en_cd</a> para enterarte de las novedades.</p>
 </header>
 <div class="tools">
 <input type="search" id="q" placeholder="Buscar por artista, título o sello" aria-label="Buscar">
@@ -120,7 +121,7 @@ var FMT={cd:"CD",vinilo:"Vinilo",dvd:"DVD",bluray:"Blu-ray",vhs:"VHS",revista:"R
 function mk(r){return{id:r[0],f:r[1],a:r[2],t:r[3],y:r[4],l:r[5],p:r[6],e:r[7],c:r[8],$:r[9],s:r[10],col:r[11],g:r[12],dg:r[13],foto:r[14]||null}}
 var D=(window.CATALOGO||[]).map(mk);
 
-/* Portadas: 1) foto propia en fotos/CODIGO.jpg  2) Cover Art Archive (ilustrativa, solo CD y vinilo)  3) bloque de color */
+
 var MB="https://musicbrainz.org/ws/2/release-group/",CAA="https://coverartarchive.org/release-group/",WEEK=6048e5;
 var queue=[],busy=false,PORT={};
 function probe(u){return new Promise(function(ok,no){var i=new Image();i.onload=function(){ok(u)};i.onerror=no;i.src=u})}
@@ -150,7 +151,7 @@ var d=D.filter(function(x){return x.id===e.target.dataset.id})[0];if(d)enqueue(d
 function watch(){Array.prototype.forEach.call(document.querySelectorAll(".card"),function(c){if(io)io.observe(c);else{var d=D.filter(function(x){return x.id===c.dataset.id})[0];if(d)enqueue(d)}})}
 
 var st={f:"todos",q:"",av:false,o:"art",v:"grid"};
-var KEEP=["the the","los lobos"]; /* nombres donde el artículo es parte del nombre: se ordenan tal cual. Agregá otros acá. */
+var KEEP=["the the","los lobos"];
 function skey(x){var n=String(x).toLowerCase().trim();if(KEEP.indexOf(n)>-1)return n;return n.replace(/^(?:(?:the|an|a|el|la|los|las|le|les)\s+|l')/,"")}
 function vz(d){return d.a==="Varios artistas"?1:0}
 function cmp(x,y){return String(x).localeCompare(String(y),"es",{sensitivity:"base",numeric:true})}
@@ -176,14 +177,14 @@ return '<div class="cover '+d.f+(d.img?' has-img':'')+'" style="background:'+d.c
 function chips(){
 var keys=["todos"].concat(Object.keys(FMT)),h="";
 keys.forEach(function(k){
-var n=k==="todos"?D.length:D.filter(function(d){return d.f===k}).length;
+var n=D.filter(function(d){return d.s!=="vendido"&&(k==="todos"||d.f===k)}).length;
 h+='<button class="chip" data-f="'+k+'" aria-pressed="'+(st.f===k)+'">'+(k==="todos"?"Todo":FMT[k])+'<small>'+n+'</small></button>'});
 $("chips").innerHTML=h}
 
 function grid(){
 var q=st.q.toLowerCase();
 var L=D.filter(function(d){
-return (st.f==="todos"||d.f===st.f)&&(!st.av||d.s==="disponible")&&(!q||(d.a+" "+d.t+" "+d.l+" "+(d.g||"")).toLowerCase().indexOf(q)>-1)});
+return (st.f==="todos"||d.f===st.f)&&d.s!=="vendido"&&(!st.av||d.s==="disponible")&&(!q||(d.a+" "+d.t+" "+d.l+" "+(d.g||"")).toLowerCase().indexOf(q)>-1)});
 L.sort(function(a,b){return SORT[st.o](a,b)||a.i-b.i});
 $("grid").className="grid"+(st.v==="list"?" list":"");
 $("grid").innerHTML=L.length?L.map(function(d){
@@ -197,7 +198,7 @@ return L.filter(function(x){return x[1]}).map(function(x){return '<dt>'+x[0]+'</
 function open(id){
 var d=D.filter(function(x){return x.id===id})[0];
 if(!d){$("ov").classList.remove("on");return}
-var can=d.s==="disponible";
+var can=d.s!=="vendido";
 $("sheet").innerHTML=cover(d)+'<h2 id="mt">'+esc(d.t)+'</h2><p class="sub">'+esc(d.a)+(d.y?' · '+d.y:'')+'</p>'+
 '<dl>'+rows(d)+'</dl>'+
 '<div class="price">'+(d.$?money(d.$):'Consultar precio')+'</div>'+
@@ -218,7 +219,7 @@ $("ov").onclick=function(e){if(e.target===$("ov")||e.target.id==="cl")close()};
 document.onkeydown=function(e){if(e.key==="Escape")close()};
 window.onhashchange=function(){var h=location.hash.slice(1);h?open(h):$("ov").classList.remove("on")};
 function start(){reindex();views();chips();grid();if(location.hash)open(location.hash.slice(1));loadXlsx();admin()}
-/* Herramienta: abrí el sitio con ?portadas al final de la dirección para generar portadas.json (búsqueda única de todas las portadas). */
+
 function admin(){
 if(location.search.indexOf("portadas")<0)return;
 var p=document.createElement("div");p.className="adm";
@@ -238,7 +239,7 @@ return 1100},function(){er++;return 6000}).then(function(w){setTimeout(next,w)})
 function fin(){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:"application/json"}));a.download="portadas.json";a.className="btn";
 a.textContent="Descargar portadas.json";$("am").textContent="Listo: "+ok+" con portada, "+no+" sin portada, "+er+" con error de conexión (esos se reintentan solos al navegar).";p.appendChild(a)}}}
 
-/* XLSX: si existe catalogo-clasicos.xlsx junto al index, tiene prioridad sobre catalogo.js. Respeta el orden de columnas de la plantilla. */
+
 var XL="catalogo-clasicos.xlsx",FM={"CD":"cd","Vinilo":"vinilo","DVD":"dvd","Blu-ray":"bluray","VHS":"vhs","Revista":"revista"};
 var PAL=["#1f4e8c","#7a3b2e","#2f7d5b","#5b3fa0","#b0562a","#22262e","#8a2440","#a3202f","#4a5a3a","#9a6a00","#3d4a5c","#6b2d6b"];
 var STK=["disponible","reservado","vendido"];

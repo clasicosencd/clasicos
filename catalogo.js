@@ -1,5 +1,3 @@
-/* Generado desde la exportación de Discogs. Orden: más recientes primero.
-   Campos: código, formato, artista, título, año, sello, país, versión, estado, precio, stock, color, género, id Discogs */
 window.CATALOGO=[
 [
 "VI-006",
