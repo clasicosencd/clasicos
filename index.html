@@ -82,6 +82,19 @@ footer{padding:0 0 40px;color:var(--mute);font-size:13px}
 .adm{margin:14px 0;padding:14px;border:1px dashed var(--line);border-radius:10px}
 .adm .btn{display:inline-block;width:auto;padding:10px 16px;margin:4px 8px 0 0}
 @media(max-width:639px){.tools{position:static}.tools::before{display:none}}
+.pop{padding:4px 0}
+.pophead,.allhead{display:flex;align-items:center;gap:12px}
+.pop h2,.allhead h2{font:800 1.3rem/1.2 "Bricolage Grotesque","Instrument Sans",system-ui,sans-serif;margin:0}
+.pophead{margin-bottom:10px}
+.sb{display:none;gap:6px;margin-left:auto}
+.strip{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;padding:2px 16px 12px;margin:0 -16px;scrollbar-width:thin}
+.pcard{flex:0 0 140px;scroll-snap-align:start;background:none;border:0;padding:0;text-align:left;color:inherit;cursor:pointer;font:inherit}
+.allhead{padding:14px 0 0}
+.allhead span{color:var(--mute);font-size:14px}
+.allhead .chip{margin-left:auto}
+.pop[hidden],.allhead[hidden]{display:none}
+@media(min-width:640px){.pcard{flex-basis:160px}}
+@media(min-width:900px){.sb{display:flex}}
 </style>
 </head>
 <body>
@@ -90,6 +103,11 @@ footer{padding:0 0 40px;color:var(--mute);font-size:13px}
 <h1>Clásicos en CD</h1>
 <p>Discos y películas en físico, con ediciones japonesas, vinilos y VHS. Lo que ves acá es lo que hay en stock. Seguinos en Instagram <a href="https://www.instagram.com/clasicos_en_cd/" target="_blank" rel="noopener">@clasicos_en_cd</a> para enterarte de las novedades.</p>
 </header>
+<section class="pop" id="pop" aria-labelledby="pt" hidden>
+<div class="pophead"><h2 id="pt">Populares</h2><div class="sb"><button class="chip" id="sbp" aria-label="Anteriores">‹</button><button class="chip" id="sbn" aria-label="Siguientes">›</button></div></div>
+<div class="strip" id="strip" role="region" aria-label="Discos populares: deslizá para ver más" tabindex="0"></div>
+</section>
+<div class="allhead" id="allhead" hidden><h2>Todos los títulos</h2><span id="cnt"></span><button class="chip" id="seeall">Ver todos ↓</button></div>
 <div class="tools">
 <input type="search" id="q" placeholder="Buscar por artista, título o sello" aria-label="Buscar">
 <div class="chips" id="chips" role="group" aria-label="Formato"></div>
@@ -118,14 +136,14 @@ footer{padding:0 0 40px;color:var(--mute);font-size:13px}
 <script>
 var IG="https://ig.me/m/clasicos_en_cd";
 var FMT={cd:"CD",vinilo:"Vinilo",dvd:"DVD",bluray:"Blu-ray",vhs:"VHS",revista:"Revista"};
-function mk(r){return{id:r[0],f:r[1],a:r[2],t:r[3],y:r[4],l:r[5],p:r[6],e:r[7],c:r[8],$:r[9],s:r[10],col:r[11],g:r[12],dg:r[13],foto:r[14]||null}}
+function mk(r){return{id:r[0],f:r[1],a:r[2],t:r[3],y:r[4],l:r[5],p:r[6],e:r[7],c:r[8],$:r[9],s:r[10],col:r[11],g:r[12],dg:r[13],foto:r[14]||null,dest:!!r[15]}}
 var D=(window.CATALOGO||[]).map(mk);
 
 
 var MB="https://musicbrainz.org/ws/2/release-group/",CAA="https://coverartarchive.org/release-group/",WEEK=6048e5;
 var queue=[],busy=false,PORT={};
 function probe(u){return new Promise(function(ok,no){var i=new Image();i.onload=function(){ok(u)};i.onerror=no;i.src=u})}
-function setImg(d,u,s){d.img=u;d.src=s;var c=document.querySelector('.card[data-id="'+d.id+'"] .cover');if(c)c.outerHTML=cover(d)}
+function setImg(d,u,s){d.img=u;d.src=s;Array.prototype.forEach.call(document.querySelectorAll('.card[data-id="'+d.id+'"] .cover'),function(c){c.outerHTML=cover(d)})}
 function mbCover(d){
 var q='artist:"'+d.a+'" AND releasegroup:"'+d.t+'"';
 return fetch(MB+"?query="+encodeURIComponent(q)+"&fmt=json&limit=1").then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
@@ -143,7 +161,7 @@ if(d.f!=="cd"&&d.f!=="vinilo")return false;
 var pp=PORT[d.id];
 if(pp&&pp.t===d.t){if(pp.u)setImg(d,pp.u,"caa");return false}
 return mbCover(d).then(function(u){save(u,u?"caa":null);if(u)setImg(d,u,"caa");return true},function(){return true})})}
-function enqueue(d){if(d.tried)return;d.tried=1;queue.push(d);pump()}
+function enqueue(d){if(d.tried)return;d.tried=1;queue[d.dest?"unshift":"push"](d);pump()}
 function pump(){if(busy||!queue.length)return;busy=true;
 lookup(queue.shift()).then(function(w){return new Promise(function(r){setTimeout(r,w?1100:0)})}).then(function(){busy=false;pump()})}
 var io="IntersectionObserver" in window?new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting)return;io.unobserve(e.target);
@@ -190,7 +208,7 @@ $("grid").className="grid"+(st.v==="list"?" list":"");
 $("grid").innerHTML=L.length?L.map(function(d){
 return '<button class="card '+(d.s==="vendido"?"sold":"")+'" data-id="'+d.id+'" aria-label="'+esc(d.t+", "+d.a)+'">'+cover(d)+
 '<div class="meta"><b>'+esc(d.t)+'</b><span>'+esc(d.a)+(d.y?' · '+d.y:'')+'</span><br><span class="st '+d.s+'">'+d.s.charAt(0).toUpperCase()+d.s.slice(1)+'</span><span class="ex">'+FMT[d.f]+(d.$?' · '+money(d.$):'')+'</span></div></button>'}).join(""):
-'<p class="empty">No encontramos nada con esos filtros. Probá con otro formato o quitá la búsqueda.</p>';watch()}
+'<p class="empty">No encontramos nada con esos filtros. Probá con otro formato o quitá la búsqueda.</p>';popVis();watch()}
 
 function rows(d){
 var L=[["Formato",FMT[d.f]],["Sello",d.l],["Edición de",d.p],["Versión",d.e],["Estado",d.c],["Género",d.g],["Código",d.id]];
@@ -215,18 +233,33 @@ $("onlyAvail").onchange=function(e){st.av=e.target.checked;grid()};
 $("ord").onchange=function(e){st.o=e.target.value;pref();grid()};
 $("vw").onclick=function(e){var b=e.target.closest("[data-v]");if(!b)return;st.v=b.dataset.v;pref();views();grid()};
 $("grid").onclick=function(e){var c=e.target.closest(".card");if(c)location.hash=c.dataset.id};
+$("strip").onclick=function(e){var c=e.target.closest(".card");if(c)location.hash=c.dataset.id};
+$("sbp").onclick=function(){$("strip").scrollBy({left:-$("strip").clientWidth*.8,behavior:"smooth"})};
+$("sbn").onclick=function(){$("strip").scrollBy({left:$("strip").clientWidth*.8,behavior:"smooth"})};
+$("seeall").onclick=function(){$("allhead").scrollIntoView({behavior:"smooth",block:"start"})};
 $("ov").onclick=function(e){if(e.target===$("ov")||e.target.id==="cl")close()};
 document.onkeydown=function(e){if(e.key==="Escape")close()};
 window.onhashchange=function(){var h=location.hash.slice(1);h?open(h):$("ov").classList.remove("on")};
-function start(){reindex();views();chips();grid();if(location.hash)open(location.hash.slice(1));loadXlsx();admin()}
+var POOL=[],POPN=0;
+function shuf(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
+function pool(){var ids=D.filter(function(d){return d.dest}).map(function(d){return d.id});
+POOL=POOL.filter(function(i){return ids.indexOf(i)>-1});
+POOL=POOL.concat(shuf(ids.filter(function(i){return POOL.indexOf(i)<0})))}
+function popItems(){var m={},seen={},out=[];D.forEach(function(d){m[d.id]=d});
+POOL.forEach(function(i){var d=m[i];if(!d||d.s!=="disponible"||out.length>=9)return;var k=d.a.toLowerCase();if(seen[k])return;seen[k]=1;out.push(d)});return out}
+function popVis(){var v=POPN>=4&&!st.q&&st.f==="todos";$("pop").hidden=!v;$("allhead").hidden=!v}
+function strip(){var L=popItems();POPN=L.length;
+$("strip").innerHTML=L.map(function(d){return '<button class="card pcard" data-id="'+d.id+'" aria-label="'+esc(d.t+", "+d.a)+'">'+cover(d)+'<div class="meta"><b>'+esc(d.t)+'</b><span>'+esc(d.a)+(d.y?' · '+d.y:'')+'</span></div></button>'}).join("");
+$("cnt").textContent=D.filter(function(d){return d.s!=="vendido"}).length+" discos";popVis()}
+function start(){reindex();views();pool();strip();chips();grid();if(location.hash)open(location.hash.slice(1));loadXlsx();admin()}
 
 function admin(){
 if(location.search.indexOf("portadas")<0)return;
 var p=document.createElement("div");p.className="adm";
-p.innerHTML='<b>Generar portadas</b><p id="am">Busca la portada de cada CD y vinilo y arma el archivo portadas.json. Tarda varios minutos: dejá esta pestaña abierta.</p><button class="btn" id="ab">Empezar</button>';
+p.innerHTML='<b>Generar portadas</b><p id="am">Busca la portada de los discos destacados que todavía no están en portadas.json y arma el archivo actualizado, sin perder las que ya tenés. Dejá esta pestaña abierta.</p><button class="btn" id="ab">Empezar</button>';
 document.querySelector("header").appendChild(p);
 $("ab").onclick=function(){
-var L=D.filter(function(d){return d.f==="cd"||d.f==="vinilo"}),out={},i=0,ok=0,no=0,er=0,pend=0,end=false;
+var L=D.filter(function(d){return d.dest&&(d.f==="cd"||d.f==="vinilo")&&!(PORT[d.id]&&PORT[d.id].t===d.t)}),out=JSON.parse(JSON.stringify(PORT)),i=0,ok=0,no=0,er=0,pend=0,end=false;
 function chk(){if(end&&!pend)fin()}
 $("ab").disabled=true;
 (function next(){
@@ -249,13 +282,13 @@ var ws=wb.Sheets["Catálogo"]||wb.Sheets[wb.SheetNames[0]],R=XLSX.utils.sheet_to
 for(var i=1;i<R.length;i++){var r=R[i],id=r[0]&&String(r[0]).trim(),f=FM[r[1]&&String(r[1]).trim()];
 if(!id||!f||!r[2]||!r[3])continue;
 var m=/Discogs #(\d+)/.exec(r[13]||""),ft=r[12]&&String(r[12]).trim(),y=parseInt(r[4],10),pr=Number(r[10]),sk=String(r[11]||"").trim().toLowerCase();
-out.push(mk([id,f,String(r[2]),String(r[3]),y>0?y:null,r[5]||null,r[6]||null,r[7]||null,r[9]||null,pr>0?pr:null,STK.indexOf(sk)>-1?sk:"disponible",colr(String(r[2])+r[3]),r[8]||null,m?+m[1]:null,ft?(/^https?:/.test(ft)?ft:"fotos/"+ft):null]))}
+out.push(mk([id,f,String(r[2]),String(r[3]),y>0?y:null,r[5]||null,r[6]||null,r[7]||null,r[9]||null,pr>0?pr:null,STK.indexOf(sk)>-1?sk:"disponible",colr(String(r[2])+r[3]),r[8]||null,m?+m[1]:null,ft?(/^https?:/.test(ft)?ft:"fotos/"+ft):null,/^s[ií]$/i.test(String(r[14]||"").trim())]))}
 return out.reverse()}
 function loadXlsx(){
 if(typeof XLSX==="undefined"||location.protocol==="file:")return;
 fetch(XL,{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.arrayBuffer()}).then(function(b){
 var L=fromSheet(XLSX.read(b,{type:"array"}));if(!L.length)return;
-D.length=0;Array.prototype.push.apply(D,L);reindex();chips();grid();if(location.hash)open(location.hash.slice(1))}).catch(function(){})}
+D.length=0;Array.prototype.push.apply(D,L);reindex();pool();strip();chips();grid();if(location.hash)open(location.hash.slice(1))}).catch(function(){})}
 fetch("portadas.json",{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){var n=0,z=0;for(var k in j){n++;if(!j[k]||!j[k].u)z++}if(n<10||z/n<.8)PORT=j}).catch(function(){}).then(start);
 </script>
 </body>
