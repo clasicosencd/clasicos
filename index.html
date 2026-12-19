@@ -85,16 +85,12 @@ footer{padding:0 0 40px;color:var(--mute);font-size:13px}
 .pop{padding:4px 0}
 .pophead,.allhead{display:flex;align-items:center;gap:12px}
 .pop h2,.allhead h2{font:800 1.3rem/1.2 "Bricolage Grotesque","Instrument Sans",system-ui,sans-serif;margin:0}
-.pophead{margin-bottom:10px}
-.sb{display:none;gap:6px;margin-left:auto}
-.strip{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;padding:2px 16px 12px;margin:0 -16px;scrollbar-width:thin}
-.pcard{flex:0 0 140px;scroll-snap-align:start;background:none;border:0;padding:0;text-align:left;color:inherit;cursor:pointer;font:inherit}
+.pophead{margin-bottom:2px}
+.pop .grid{padding-bottom:4px}
 .allhead{padding:14px 0 0}
 .allhead span{color:var(--mute);font-size:14px}
 .allhead .chip{margin-left:auto}
 .pop[hidden],.allhead[hidden]{display:none}
-@media(min-width:640px){.pcard{flex-basis:160px}}
-@media(min-width:900px){.sb{display:flex}}
 </style>
 </head>
 <body>
@@ -103,11 +99,6 @@ footer{padding:0 0 40px;color:var(--mute);font-size:13px}
 <h1>Clásicos en CD</h1>
 <p>Discos y películas en físico, con ediciones japonesas, vinilos y VHS. Lo que ves acá es lo que hay en stock. Seguinos en Instagram <a href="https://www.instagram.com/clasicos_en_cd/" target="_blank" rel="noopener">@clasicos_en_cd</a> para enterarte de las novedades.</p>
 </header>
-<section class="pop" id="pop" aria-labelledby="pt" hidden>
-<div class="pophead"><h2 id="pt">Populares</h2><div class="sb"><button class="chip" id="sbp" aria-label="Anteriores">‹</button><button class="chip" id="sbn" aria-label="Siguientes">›</button></div></div>
-<div class="strip" id="strip" role="region" aria-label="Discos populares: deslizá para ver más" tabindex="0"></div>
-</section>
-<div class="allhead" id="allhead" hidden><h2>Todos los títulos</h2><span id="cnt"></span><button class="chip" id="seeall">Ver todos ↓</button></div>
 <div class="tools">
 <input type="search" id="q" placeholder="Buscar por artista, título o sello" aria-label="Buscar">
 <div class="chips" id="chips" role="group" aria-label="Formato"></div>
@@ -125,6 +116,11 @@ footer{padding:0 0 40px;color:var(--mute);font-size:13px}
 <div class="vw" id="vw" role="group" aria-label="Vista"><button class="chip" data-v="grid" aria-pressed="true">Grilla</button><button class="chip" data-v="list" aria-pressed="false">Lista</button></div>
 </div>
 </div>
+<section class="pop" id="pop" aria-labelledby="pt" hidden>
+<div class="pophead"><h2 id="pt">Populares</h2></div>
+<div class="grid" id="popgrid"></div>
+</section>
+<div class="allhead" id="allhead" hidden><h2>Todos los títulos</h2><span id="cnt"></span><button class="chip" id="seeall">Ver todos ↓</button></div>
 <main class="grid" id="grid"></main>
 <footer>Los precios se confirman por mensaje. Portadas ilustrativas: <a href="https://coverartarchive.org" target="_blank" rel="noopener">Cover Art Archive</a> / MusicBrainz.</footer>
 </div>
@@ -231,12 +227,11 @@ $("chips").onclick=function(e){var b=e.target.closest(".chip");if(!b)return;st.f
 $("q").oninput=function(e){st.q=e.target.value;grid()};
 $("onlyAvail").onchange=function(e){st.av=e.target.checked;grid()};
 $("ord").onchange=function(e){st.o=e.target.value;pref();grid()};
-$("vw").onclick=function(e){var b=e.target.closest("[data-v]");if(!b)return;st.v=b.dataset.v;pref();views();grid()};
+$("vw").onclick=function(e){var b=e.target.closest("[data-v]");if(!b)return;st.v=b.dataset.v;pref();views();strip();grid()};
 $("grid").onclick=function(e){var c=e.target.closest(".card");if(c)location.hash=c.dataset.id};
-$("strip").onclick=function(e){var c=e.target.closest(".card");if(c)location.hash=c.dataset.id};
-$("sbp").onclick=function(){$("strip").scrollBy({left:-$("strip").clientWidth*.8,behavior:"smooth"})};
-$("sbn").onclick=function(){$("strip").scrollBy({left:$("strip").clientWidth*.8,behavior:"smooth"})};
-$("seeall").onclick=function(){$("allhead").scrollIntoView({behavior:"smooth",block:"start"})};
+$("popgrid").onclick=function(e){var c=e.target.closest(".card");if(c)location.hash=c.dataset.id};
+$("seeall").onclick=function(){var t=document.querySelector(".tools"),o=getComputedStyle(t).position==="sticky"?t.offsetHeight+8:8;window.scrollTo({top:$("allhead").getBoundingClientRect().top+window.pageYOffset-o,behavior:"smooth"})};
+var rz,lw=window.innerWidth;window.addEventListener("resize",function(){if(window.innerWidth===lw)return;lw=window.innerWidth;clearTimeout(rz);rz=setTimeout(strip,200)});
 $("ov").onclick=function(e){if(e.target===$("ov")||e.target.id==="cl")close()};
 document.onkeydown=function(e){if(e.key==="Escape")close()};
 window.onhashchange=function(){var h=location.hash.slice(1);h?open(h):$("ov").classList.remove("on")};
@@ -245,12 +240,18 @@ function shuf(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i
 function pool(){var ids=D.filter(function(d){return d.dest}).map(function(d){return d.id});
 POOL=POOL.filter(function(i){return ids.indexOf(i)>-1});
 POOL=POOL.concat(shuf(ids.filter(function(i){return POOL.indexOf(i)<0})))}
-function popItems(){var m={},seen={},out=[];D.forEach(function(d){m[d.id]=d});
-POOL.forEach(function(i){var d=m[i];if(!d||d.s!=="disponible"||out.length>=9)return;var k=d.a.toLowerCase();if(seen[k])return;seen[k]=1;out.push(d)});return out}
+function popItems(n){var m={},seen={},out=[];D.forEach(function(d){m[d.id]=d});
+POOL.forEach(function(i){var d=m[i];if(!d||d.s!=="disponible"||out.length>=n)return;var k=d.a.toLowerCase();if(seen[k])return;seen[k]=1;out.push(d)});return out}
 function popVis(){var v=POPN>=4&&!st.q&&st.f==="todos";$("pop").hidden=!v;$("allhead").hidden=!v}
-function strip(){var L=popItems();POPN=L.length;
-$("strip").innerHTML=L.map(function(d){return '<button class="card pcard" data-id="'+d.id+'" aria-label="'+esc(d.t+", "+d.a)+'">'+cover(d)+'<div class="meta"><b>'+esc(d.t)+'</b><span>'+esc(d.a)+(d.y?' · '+d.y:'')+'</span></div></button>'}).join("");
-$("cnt").textContent=D.filter(function(d){return d.s!=="vendido"}).length+" discos";popVis()}
+function cardHTML(d){return '<button class="card" data-id="'+d.id+'" aria-label="'+esc(d.t+", "+d.a)+'">'+cover(d)+'<div class="meta"><b>'+esc(d.t)+'</b><span>'+esc(d.a)+(d.y?' · '+d.y:'')+'</span><br><span class="st '+d.s+'">'+d.s.charAt(0).toUpperCase()+d.s.slice(1)+'</span><span class="ex">'+FMT[d.f]+(d.$?' · '+money(d.$):'')+'</span></div></button>'}
+function strip(){var all=popItems(12),g=$("popgrid");
+g.className="grid"+(st.v==="list"?" list":"");
+$("pop").hidden=false;
+var cols=st.v==="list"?1:Math.max(1,Math.floor((g.clientWidth+16)/171)),n=cols<=2?6:cols*2;
+n=cols===1?Math.min(n,all.length):Math.min(n,Math.floor(all.length/cols)*cols);
+var L=all.slice(0,n);POPN=L.length;
+g.innerHTML=L.map(cardHTML).join("");
+$("cnt").textContent=D.filter(function(d){return d.s!=="vendido"}).length+" discos";popVis();watch()}
 function start(){reindex();views();pool();strip();chips();grid();if(location.hash)open(location.hash.slice(1));loadXlsx();admin()}
 
 function admin(){
